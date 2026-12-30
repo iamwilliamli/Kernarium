@@ -80,7 +80,11 @@ extension AppModel {
 
     var fold8Display: Fold8Display? {
         guard Self.fold8Enabled, let fold else { return nil }
-        return Fold8Display(fold, forcedPose: fold8Override, density: Self.fold8Density)
+        return Fold8Display(
+            fold, forcedPose: fold8Override, density: Self.fold8Density,
+            halfSize: Self.fold8HalfSize)
     }
+
+    private static let fold8HalfSize = ProcessInfo.processInfo.environment["ANDARIUM_FOLD8_HALF"] == "1"
 }
 #endif

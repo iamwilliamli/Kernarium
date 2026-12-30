@@ -27,7 +27,7 @@ public struct Fold8Display: Equatable, Sendable {
         return GuestDisplayLayout(scale: scale, points: points, nativeScale: 1)
     }
 
-    public init?(_ reading: FoldReading, forcedPose: String? = nil, density: Int? = nil) {
+    public init?(_ reading: FoldReading, forcedPose: String? = nil, density: Int? = nil, halfSize: Bool = false) {
         guard reading.hinge != nil else { return nil }
         let requested: FoldPose? =
             switch forcedPose {
@@ -39,15 +39,21 @@ public struct Fold8Display: Equatable, Sendable {
             }
         overridesPose = requested != nil
         pose = requested ?? reading.pose
+        let native: CGSize
         switch pose {
         case .plain: return nil
-        case .cover: pixelSize = CGSize(width: 1248, height: 1972)
-        case .upright: pixelSize = CGSize(width: 2448, height: 1848)
-        case .turned: pixelSize = CGSize(width: 1848, height: 2448)
+        case .cover: native = CGSize(width: 1248, height: 1972)
+        case .upright: native = CGSize(width: 2448, height: 1848)
+        case .turned: native = CGSize(width: 1848, height: 2448)
         }
         // Android density from the Fold8 measurements, adjustable to another
         // Android configuration. Panel pixels per inch do not set this.
-        dotsPerInch = density.flatMap { (160...640).contains($0) ? $0 : nil } ?? 420
+        let dpi = density.flatMap { (160...640).contains($0) ? $0 : nil } ?? 420
+        // Halve pixels and density together so that all dp dimensions stay exact.
+        // A custom density that cannot be halved exactly keeps the native panel.
+        let divisor = halfSize && dpi.isMultiple(of: 2) && dpi >= 320 ? 2 : 1
+        dotsPerInch = dpi / divisor
+        pixelSize = CGSize(width: native.width / CGFloat(divisor), height: native.height / CGFloat(divisor))
 
         // Keep the cover's separate key rail. On the inner display use
         // the edge keys even at a desk: Android owns both halves.

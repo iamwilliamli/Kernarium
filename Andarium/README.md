@@ -184,6 +184,12 @@ available glass. The cover uses 1248 × 1972 pixels and the inner panel
 The same fitted rectangle maps the picture and input. The host camera
 and corner insets stay outside it.
 
+For a rendering cost comparison, set `ANDARIUM_FOLD8_HALF=1` at launch.
+The inner panel then uses 1224 × 924 pixels and the cover 624 × 986
+at 210 dpi. This keeps window and crease coordinates in dp unchanged.
+With a custom density, half size applies only to even values of at least
+320 dpi. The default stays at native resolution.
+
 The profile follows the physical hinge. A launch can hold one pose with
 `ANDARIUM_FOLD8_POSE` set to `cover`, `flat`, `book` or `tabletop`.
 During a session, open Settings from the side keys and choose a pose

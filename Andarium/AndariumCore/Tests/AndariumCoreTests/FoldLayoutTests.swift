@@ -1161,6 +1161,31 @@ struct Fold8DisplayTests {
         }
     }
 
+    @Test func halfSizeKeepsTheWindowAndRescalesTheHinge() throws {
+        let poses: [(Pose, String)] = [
+            (.cover, ""), (.coverLeadingStrip, ""),
+            (.upright(bent: true), "fold-[612,0,612,924]-half-opened"),
+            (.upright(bent: false), "fold-[612,0,612,924]-flat"),
+            (.turned(bent: true), "fold-[0,612,924,612]-half-opened"),
+            (.turned(bent: false), "fold-[0,612,924,612]-flat"),
+        ]
+        for (pose, wire) in poses {
+            let physical = reading(pose)
+            let full = try #require(Fold8Display(physical))
+            let half = try #require(Fold8Display(physical, halfSize: true))
+            #expect(half.dotsPerInch == 210)
+            #expect(half.layout?.dotsPerInch == 210)
+            #expect(half.pixelSize.width * 2 == full.pixelSize.width)
+            #expect(half.pixelSize.height * 2 == full.pixelSize.height)
+            #expect(half.layout?.dpWidth == full.layout?.dpWidth)
+            #expect(half.plan == full.plan)
+            #expect(Fold8Signal(half, running: true, active: true, isolated: true)?.feature == wire)
+            for dpi in [160, 318, 419, 517] {
+                #expect(Fold8Display(physical, density: dpi, halfSize: true) == Fold8Display(physical, density: dpi))
+            }
+        }
+    }
+
     @Test func densityChangesTheLogicalWindowAndKeepsThePixels() throws {
         let cover = reading(.cover)
         let standard = try #require(Fold8Display(cover))

@@ -62,6 +62,9 @@ struct DisplayRow: View {
                 action: { model.sheet = .display }
             )
         )
+        #if DEBUG
+        .disabled(model.fold8Display != nil)
+        #endif
         .id("display")
     }
 }

@@ -1098,3 +1098,120 @@ struct SessionPlanHousingTests {
         }
     }
 }
+
+#if DEBUG
+struct Fold8DisplayTests {
+    @Test func aProfileRequiresAHingeAndAUsableScreen() {
+        #expect(Fold8Display(plainPhone, forcedPose: "cover") == nil)
+        #expect(Fold8Display(plainPad, forcedPose: "tabletop") == nil)
+        var missing = reading(.turned(bent: true))
+        missing.hinge = nil
+        #expect(Fold8Display(missing) == nil)
+        #expect(Fold8Display(FoldReading(window: .zero, safeArea: .zero, hinge: .closed)) == nil)
+    }
+
+    @Test func bothInnerModesUseOneFullPanelAcrossThePhysicalHinge() throws {
+        for bent in [true, false] {
+            let book = try #require(Fold8Display(reading(.upright(bent: bent))))
+            let desk = try #require(Fold8Display(reading(.turned(bent: bent))))
+            #expect(book.pose == .upright(bent: bent))
+            #expect(desk.pose == .turned(bent: bent))
+            #expect(book.pixelSize == CGSize(width: 2448, height: 1848))
+            #expect(desk.pixelSize == CGSize(width: 1848, height: 2448))
+            #expect(book.plan.guest.midX == 475.5)
+            #expect(desk.plan.guest.midY == 475.5)
+            #expect(book.plan.keys == .edge && desk.plan.keys == .edge)
+            #expect(desk.plan.guest.height > 700)
+            #expect(!book.overridesPose && !desk.overridesPose)
+        }
+        // Bending alone does not resize the guest.
+        let flatDesk = Fold8Display(reading(.turned(bent: false)))
+        let flatBook = Fold8Display(reading(.upright(bent: false)))
+        #expect(Fold8Display(reading(.turned(bent: true)))?.plan.guest == flatDesk?.plan.guest)
+        #expect(Fold8Display(reading(.upright(bent: true)))?.plan.guest == flatBook?.plan.guest)
+    }
+
+    @Test func forcingAPoseKeepsThePictureAndInputOnTheGlassInUse() throws {
+        for host in [Pose.cover, .coverLeadingStrip, .turned(bent: true), .upright(bent: true)] {
+            let physical = reading(host)
+            let cases: [(String, FoldPose, Int, Int)] = [
+                ("cover", .cover, 1248, 1972),
+                ("flat", .upright(bent: false), 2448, 1848),
+                ("book", .upright(bent: true), 2448, 1848),
+                ("tabletop", .turned(bent: true), 1848, 2448),
+            ]
+            for (name, pose, width, height) in cases {
+                let display = try #require(Fold8Display(physical, forcedPose: name))
+                #expect(display.pose == pose)
+                #expect(display.overridesPose)
+                let guest = display.plan.guest
+                #expect(physical.sessionSafeArea.insetBy(dx: -0.001, dy: -0.001).contains(guest))
+                #expect(abs(guest.width / guest.height - Double(width) / Double(height)) < 0.0001)
+                #expect(display.layout?.width == width && display.layout?.height == height)
+                switch display.plan.keys {
+                case .rail(let rail):
+                    #expect(guest.intersection(rail).isEmpty)
+                case .edge:
+                    let clearance = ClosedKeysPlacement.size.width
+                    #expect(guest.minX >= display.plan.keysFrame.minX + clearance - 0.001)
+                    #expect(guest.maxX <= display.plan.keysFrame.maxX - clearance + 0.001)
+                case .deck: Issue.record("Android needs the whole display")
+                }
+            }
+        }
+    }
+
+    @Test func densityChangesTheLogicalWindowAndKeepsThePixels() throws {
+        let cover = reading(.cover)
+        let standard = try #require(Fold8Display(cover))
+        #expect(standard.pose == .cover)
+        #expect(standard.pixelSize == CGSize(width: 1248, height: 1972))
+        #expect(standard.layout?.dotsPerInch == 420)
+        #expect(standard.layout?.dpWidth == 1248.0 / 2.625)
+        for dpi in [160, 420, 480, 517, 640] {
+            let sized = try #require(Fold8Display(cover, density: dpi))
+            #expect(sized.layout?.pixelSize == standard.pixelSize)
+            #expect(sized.layout?.dotsPerInch == dpi)
+            #expect(sized.plan == standard.plan)
+        }
+        #expect(Fold8Display(cover, forcedPose: "unknown", density: 0) == standard)
+        #expect(Fold8Display(cover, density: .max) == standard)
+    }
+}
+#endif
+
+#if DEBUG
+struct Fold8SignalTests {
+    @Test func onlyAnActiveIsolatedRunWritesTheGuestSetting() {
+        for running in [false, true] {
+            for active in [false, true] {
+                for isolated in [false, true] {
+                    for display in [nil, Fold8Display(reading(.cover))] {
+                        let signal = Fold8Signal(display, running: running, active: active, isolated: isolated)
+                        #expect((signal != nil) == (display != nil && running && active && isolated))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func aTurnChangesTheAxisAndClosingRemovesThePreviousLine() throws {
+        let cases: [(Pose, String)] = [
+            (.cover, ""), (.upright(bent: false), "fold-[1224,0,1224,1848]-flat"),
+            (.upright(bent: true), "fold-[1224,0,1224,1848]-half-opened"),
+            (.turned(bent: true), "fold-[0,1224,1848,1224]-half-opened"),
+            (.turned(bent: false), "fold-[0,1224,1848,1224]-flat"), (.coverLeadingStrip, ""),
+        ]
+        for (pose, expected) in cases {
+            let display = Fold8Display(reading(pose), density: 420)
+            let signal = try #require(Fold8Signal(display, running: true, active: true, isolated: true))
+            #expect(signal.feature == expected)
+            let command =
+                expected.isEmpty
+                ? "settings delete global display_features"
+                : "settings put global display_features '\(expected)'"
+            #expect(signal.command == command)
+        }
+    }
+}
+#endif

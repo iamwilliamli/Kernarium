@@ -339,6 +339,9 @@ final class AppModel {
     /// choice, else the default, as a choice of this screen (a number that is
     /// none goes to the nearest).
     var resolution: GuestDisplayScale {
+        #if DEBUG
+        if let fold8Display { return fold8Display.scale }
+        #endif
         let choices = resolutionChoices
         return launchScale.map(choices.resolve)
             ?? displayOptions.scale(memoryLimitBytes: memoryLimitBytes, choices: choices)
@@ -357,7 +360,12 @@ final class AppModel {
     var resolutionIndex: Int { resolutionChoices.index(nearest: resolution) }
     /// The guest's display as the next start lays it out; nil until the
     /// display's size is known.
-    var resolutionLayout: GuestDisplayLayout? { resolutionLayout(at: resolutionIndex) }
+    var resolutionLayout: GuestDisplayLayout? {
+        #if DEBUG
+        if let fold8Display { return fold8Display.layout }
+        #endif
+        return resolutionLayout(at: resolutionIndex)
+    }
     /// A screen and a display the Simulator preview states to show other
     /// devices; nothing in the application does.
     var statedNativeScale: Double?
@@ -398,7 +406,15 @@ final class AppModel {
     /// The host owns the guest's display rotation: in an iPad session the guest
     /// is held at rotation zero and its display follows the scene. The scene's
     /// root sets it (`SessionOrientationPolicy`). Never a saved guest setting.
+    #if DEBUG
+    private var sceneDrivesGuestRotation = false
+    var hostDrivesGuestRotation: Bool {
+        get { sceneDrivesGuestRotation || fold8Display?.overridesPose == true }
+        set { sceneDrivesGuestRotation = newValue }
+    }
+    #else
     var hostDrivesGuestRotation = false
+    #endif
     /// How Android has turned its screen, and which turn the views over its picture draw (`AppModel.androidTurn`).
     /// Only the turn drawn is observed (`shownAndroidTurn`): a finger on one of Andarium's own views counts here and
     /// redraws nothing.
@@ -418,6 +434,11 @@ final class AppModel {
     /// layout it has. The scene's root reads it (`FoldSceneReader`) and the
     /// layout decisions are `AndariumCore`'s (`FoldLayout.swift`).
     var fold: FoldReading?
+    #if DEBUG
+    /// Nil follows the device. Changing the pose also updates the session's
+    /// guest rectangle and drawable, without replacing its display view.
+    var fold8Override: String? = ProcessInfo.processInfo.environment["ANDARIUM_FOLD8_POSE"]
+    #endif
     /// Where the scene is: `.plain` unless the display folds.
     var foldPose: FoldPose { fold?.pose ?? .plain }
     /// The session's layout on a folding display; nil elsewhere. The guest takes the
@@ -426,7 +447,10 @@ final class AppModel {
     /// are the closed ones of its edge from the start of a run under the whole screen,
     /// and its column only once an exchange has failed (`coverKeysOnTheEdge`).
     var sessionPlan: SessionPlan? {
-        fold.flatMap {
+        #if DEBUG
+        if let fold8Display { return fold8Display.plan }
+        #endif
+        return fold.flatMap {
             SessionPlan(
                 $0, area: planArea, housingCovered: guestAreaKind == .whole, keysOnTheDisplayEdge: coverKeysOnTheEdge)
         }
@@ -460,7 +484,10 @@ final class AppModel {
 
     /// The same under `option`, the option in force.
     private func statedSessionPlan(for option: ScreenArea) -> SessionPlan? {
-        fold.flatMap {
+        #if DEBUG
+        if let fold8Display { return fold8Display.plan }
+        #endif
+        return fold.flatMap {
             SessionPlan($0, area: sessionDefersBottomEdge ? option : .safeArea, housingCovered: displayEdges >= 1)
         }
     }
@@ -497,6 +524,11 @@ final class AppModel {
     /// use, for the release (`ScreenArea.inForce`). Option 1 until the display
     /// is known.
     var areaInForce: ScreenArea {
+        #if DEBUG
+        // The host's camera and corners have no guest coordinates in a
+        // letterboxed display. The helper receives an explicit off.
+        if fold8Display != nil { return .safeArea }
+        #endif
         guard let display = screenAreaDisplay else { return .safeArea }
         return screenArea.inForce(on: display, releaseHasHelper: displayEdges >= 1)
     }
@@ -531,6 +563,9 @@ final class AppModel {
     /// iPhone, an iPhone with a strip, an iPad), whatever the release; a Mac, a
     /// Vision Pro and an iPhone with a home button keep the safe area.
     var offersScreenArea: Bool {
+        #if DEBUG
+        if fold8Display != nil { return false }
+        #endif
         if foldPose.folds { return true }
         guard let screen else { return false }
         return GuestEdges.isOffered(screen)

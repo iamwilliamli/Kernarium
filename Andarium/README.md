@@ -171,8 +171,36 @@ opt-in `HousingTableDriftTests`). Releases listing the `edges` boot option
 receive `androidboot.kernarium.edges=` at normal boot (skipped once after an
 incomplete boot and never used in Recovery), verified and updated per boot via
 `EdgesLink` / `EdgesAreaRule`. Everything behind the guest display stays black
-in both light and dark appearance (`AndariumHostingController`); Android is not
-told crease geometry.
+in both light and dark appearance (`AndariumHostingController`). Ordinary
+sessions send no crease geometry.
+
+### Fold8 display profile
+
+On a folding iPhone, a Debug launch with `ANDARIUM_FOLD8=1` fits the
+[Galaxy Z Fold8](https://windowinsets.info/galaxy-z-fold8) display to the
+available glass. The cover uses 1248 × 1972 pixels and the inner panel
+2448 × 1848 pixels, turned with the hinge. Both use 420 dpi by default
+(`ANDARIUM_FOLD8_DPI` overrides it). The guest keeps both halves at a desk.
+The same fitted rectangle maps the picture and input. The host camera
+and corner insets stay outside it.
+
+The profile follows the physical hinge. A launch can hold one pose with
+`ANDARIUM_FOLD8_POSE` set to `cover`, `flat`, `book` or `tabletop`.
+During a session, open Settings from the side keys and choose a pose
+under **Galaxy Z Fold8**. **Follow Duo** returns to the physical hinge.
+Selections are temporary.
+
+For a named test instance (`ANDARIUM_GUEST_INSTANCE`) in a normal boot,
+the host also publishes a zero-width or zero-height fold to Android's
+global `display_features` over the private adb link. It clears the fold
+on the cover and sends the current pose again on return to the foreground.
+Use a dedicated instance for these tests.
+
+The image is still LineageOS. This profile does not add a hinge sensor,
+Samsung system bars, camera cutouts or One UI. With an image that only
+advertises the default device state, use a test provider that reads
+`display_features` to exercise Jetpack WindowManager posture callbacks.
+See `Fold8DisplayTests` and `Fold8SignalTests` in AndariumCore.
 
 ## Build
 

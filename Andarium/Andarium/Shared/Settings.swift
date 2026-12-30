@@ -89,6 +89,9 @@ struct SessionSettingsSheet: View {
         NavigationStack(path: fileRoute) {
             ScrollViewReader { proxy in
                 List {
+                    #if DEBUG
+                    if normalSession, model.fold8Display != nil { Fold8PosePicker() }
+                    #endif
                     if offersInstall { apps }
                     if offersRecoveryActions { recoveryControls }
                     if normalSession, model.capabilities.guestFiles, model.fileBrowser != nil { files }
@@ -962,3 +965,29 @@ private struct PresentedSessionSettings: View {
             .onAppear { voiceOver = model.voiceOverRunning() }
     }
 }
+
+#if DEBUG
+/// Only in a session launched with the Fold8 profile. Do not persist a
+/// synthetic pose into the next session or into a different guest.
+private struct Fold8PosePicker: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Picker(
+            selection: Binding(
+                get: { model.fold8Display?.overridesPose == true ? model.fold8Override : nil },
+                set: { model.fold8Override = $0 })
+        ) {
+            Text(verbatim: "Follow Duo").tag(String?.none)
+            Text(verbatim: "Cover").tag("cover" as String?)
+            Text(verbatim: "Flat").tag("flat" as String?)
+            Text(verbatim: "Book").tag("book" as String?)
+            Text(verbatim: "Tabletop").tag("tabletop" as String?)
+        } label: {
+            Text(verbatim: "Galaxy Z Fold8")
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("settings-fold8-pose")
+    }
+}
+#endif

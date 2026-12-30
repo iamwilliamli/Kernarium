@@ -72,3 +72,15 @@ final class FoldSceneReader {
         return FoldReading(window: window, safeArea: safe, hinge: hinge, division: division, occlusions: occlusions)
     }
 }
+
+#if DEBUG
+extension AppModel {
+    private static let fold8Enabled = ProcessInfo.processInfo.environment["ANDARIUM_FOLD8"] == "1"
+    private static let fold8Density = ProcessInfo.processInfo.environment["ANDARIUM_FOLD8_DPI"].flatMap(Int.init)
+
+    var fold8Display: Fold8Display? {
+        guard Self.fold8Enabled, let fold else { return nil }
+        return Fold8Display(fold, forcedPose: fold8Override, density: Self.fold8Density)
+    }
+}
+#endif

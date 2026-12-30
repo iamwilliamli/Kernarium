@@ -87,6 +87,12 @@ struct GuestLayer: View {
         ) { view, geometry in
             (model.driver as? LiveRuntime)?.viewDidLayout(view, geometry)
         }
+        #if DEBUG
+        // Fixed per panel, rather than per host point. GuestMetalView
+        // updates the drawable each time this size changes. Its touch
+        // mapping already uses the same view bounds and drawable.
+        display.fixedDisplaySize = model.fold8Display?.pixelSize
+        #endif
         // A UI test's launch sees which touches reach the guest's
         // touchscreen.
         display.contactDidChange = { [model] slot, pressed in
